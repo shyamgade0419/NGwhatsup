@@ -59,6 +59,9 @@ services:
       - ENGINE_TYPE=baileys
       # Keep the WhatsApp link on the data volume so it survives redeploys.
       - BAILEYS_AUTH_DIR=/app/data/baileys
+      # WhatsApp identifies many customers by a private id (@lid) instead of a phone number. With this on,
+      # every inbound message webhook also carries `senderPhone` (the real number, or null if unmapped).
+      - RESOLVE_LID_TO_PHONE=true
       # Gentle on a number that is new to automation: a daily allowance that grows as the session ages.
       - SEND_PACING_ENABLED=true
       # The admin key, fixed here so you know it (it is only read the first time the gateway starts).
