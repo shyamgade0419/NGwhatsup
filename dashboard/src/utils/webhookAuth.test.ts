@@ -34,15 +34,7 @@ test('values with control characters, DEL, non-Latin-1 characters or over 1024 c
 });
 
 test('names the gateway drops at delivery are refused', () => {
-  const names = [
-    'Content-Type',
-    'User-Agent',
-    'user-agent',
-    'X-NG-Signature',
-    'Transfer-Encoding',
-    'connection',
-    'TE',
-  ];
+  const names = ['Content-Type', 'User-Agent', 'user-agent', 'X-NG-Signature', 'Transfer-Encoding', 'connection', 'TE'];
   for (const name of names) {
     assert.equal(err([{ name, value: 'v' }]), 'webhooks.auth.errors.headerReserved', name);
   }
