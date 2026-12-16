@@ -28,6 +28,17 @@ The `ng-whatsapp-data` volume holds the WhatsApp link and the database. Keep it:
   sends slowly (one message every few seconds, daytime only) and the gateway paces new numbers (`SEND_PACING_ENABLED`).
 - A linked phone stays linked across restarts and redeploys while the data volume is kept and the phone is used or online
   at least every couple of weeks.
+- The gateway runs in **production mode** (`NODE_ENV=production`). That makes it refuse to start if `NG_WA_API_KEY` is
+  shorter than 32 characters (use 40+), and hides validation detail from API errors. NG Home calls it server to server,
+  so no `CORS_ORIGINS` is needed; only the dashboard on the gateway's own address is served to a browser.
+- **Sending allowance.** A first message to a resident who has not written to this number is a "cold reachout", and
+  WhatsApp punishes those most. The gateway caps them per day by the number's age in days. The default here is
+  `10,25,50,100,150,200,300`; change it with the Coolify variable `NG_WA_COLD_DAILY_CAP` (the last value applies from
+  then on). Over the cap the gateway answers HTTP 429 `SEND_PACING_LIMITED` with `retryAfterSeconds`, so NG Home should
+  queue and retry rather than treat it as a failure. Raise the numbers only as the number ages. Residents who message the
+  number first are never counted.
+- **API key pepper (optional).** `NG_WA_KEY_PEPPER` hashes stored API keys with a server-side secret. Set it before the
+  very first boot or not at all: adding it to a running install locks out every key, the admin key included.
 - Updating: change the code here, push to `main`, and redeploy in Coolify.
 
 ## Licence

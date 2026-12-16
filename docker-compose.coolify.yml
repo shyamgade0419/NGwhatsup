@@ -36,7 +36,9 @@ services:
     volumes:
       - ng-whatsapp-data:/app/data
     environment:
-      - NODE_ENV=development
+      # Production mode turns on the secret checks, the production CORS rule and hidden validation detail.
+      # The admin key below must be at least 32 characters here, or the gateway refuses to start.
+      - NODE_ENV=production
       - TZ=Asia/Kolkata
       - PORT=2785
       - HOME=/tmp
@@ -64,8 +66,16 @@ services:
       - RESOLVE_LID_TO_PHONE=true
       # Gentle on a number that is new to automation: a daily allowance that grows as the session ages.
       - SEND_PACING_ENABLED=true
+      # A first message to a resident who has not written to this number counts as a cold reachout, and the
+      # built-in allowance (5, 10, 20, 40, 60, 80, 100 a day) is too slow for a monthly bill run. This is the
+      # per-day cap by number age in days; the last value applies after that. Raise it only as the number ages.
+      # A refused send is HTTP 429 SEND_PACING_LIMITED with retryAfterSeconds: queue it and retry.
+      - SEND_PACING_COLD_DAILY_CAP=${NG_WA_COLD_DAILY_CAP:-10,25,50,100,150,200,300}
       # The admin key, fixed here so you know it (it is only read the first time the gateway starts).
       - API_MASTER_KEY=${NG_WA_API_KEY}
+      # Optional. Hashes stored API keys with a server-side secret. Set NG_WA_KEY_PEPPER BEFORE the first boot
+      # only: adding it later locks out every existing key, the admin key included. Leave it unset on a running install.
+      - API_KEY_PEPPER=${NG_WA_KEY_PEPPER:-}
       # The API docs page is not needed on the public internet.
       - ENABLE_SWAGGER=false
       # Updates are chosen by you, not announced by the gateway.
