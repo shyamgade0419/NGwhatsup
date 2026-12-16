@@ -169,8 +169,8 @@ These are destructive, privileged, or have no agent use case.
 
 ### Read-only mode
 
-The server is **read-only by default** — it mounts **only** `tier: 'read'` tools unless you explicitly
-opt in to write tools with `MCP_READONLY=false`. Any other value (or leaving it unset) keeps the safe
+The server is **read-only by default** — it mounts **only** the 26 read-only tools (`tier: 'read'`)
+unless you explicitly opt in to write tools with `MCP_READONLY=false`, which mounts all 52 tools. Any other value (or leaving it unset) keeps the safe
 read-only posture, so enabling MCP never silently exposes state-changing tools. Set `MCP_READONLY=false`
 only when an agent genuinely needs to send messages / mutate state.
 

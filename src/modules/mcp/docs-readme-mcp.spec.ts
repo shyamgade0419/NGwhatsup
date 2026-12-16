@@ -11,9 +11,12 @@ import { resolveMcpReadOnly } from './mcp.server';
  *
  * The counts are derived from the tool sources here, so a tier change fails this instead of quietly
  * making the prose wrong again.
+ *
+ * The NG README covers only the Coolify deployment, so the MCP surface is documented in
+ * docs/24-mcp-integration.md, and that is the file held to the code here.
  */
 const repoRoot = path.join(__dirname, '..', '..', '..');
-const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+const readme = fs.readFileSync(path.join(repoRoot, 'docs', '24-mcp-integration.md'), 'utf8');
 
 function tierCounts(): { read: number; write: number } {
   const dir = path.join(repoRoot, 'src', 'core', 'agent-tools', 'tools');
@@ -27,7 +30,7 @@ function tierCounts(): { read: number; write: number } {
   return { read, write };
 }
 
-describe('README describes the MCP surface the code actually mounts', () => {
+describe('The MCP doc describes the MCP surface the code actually mounts', () => {
   // Guards the counts below: an extractor that matched nothing would make every assertion vacuous.
   it('counts both tiers from the tool sources', () => {
     const { read, write } = tierCounts();

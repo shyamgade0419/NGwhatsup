@@ -8312,7 +8312,8 @@ describe('SessionService', () => {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
         const rows = qb.values.mock.calls[0][0] as Array<Record<string, unknown>>;
-        expect(rows[0].metadata).toEqual({ media: { mimetype: '', omitted: true } });
+        // History rows also carry the import marker that keeps them out of the send-pacing day count.
+        expect(rows[0].metadata).toEqual({ media: { mimetype: '', omitted: true }, importedFromHistory: true });
       });
     });
 

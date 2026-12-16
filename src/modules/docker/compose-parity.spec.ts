@@ -499,7 +499,9 @@ describe('DockerService managed specs ↔ docker-compose.yml parity', () => {
     expect(placeholder!.length).toBeLessThan(8);
   });
 
-  it.each(['README.md', 'docs/08-development-guidelines.md'])(
+  // README.md covers only the Coolify deployment, which runs neither profile, so the warning lives in
+  // the development guide.
+  it.each(['docs/08-development-guidelines.md'])(
     '%s tells a fresh install not to pair the minio profile with the dashboard built-in storage',
     file => {
       // The dashboard route writes its credentials to data/.env.generated, which compose never reads,
