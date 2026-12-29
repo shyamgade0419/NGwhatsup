@@ -279,6 +279,11 @@ export class ChatMediaArchiveService implements OnModuleInit, OnModuleDestroy {
     // primary-key autoindex and visit every row of the table, even with nothing to purge, and
     // better-sqlite3 runs that scan on the event loop. The unary plus starts the plan from the
     // createdAt range instead. Postgres rejects unary plus on a uuid and plans this well as it is.
+    //
+    // That range still visits every message past the cutoff, archived or not, on each 15-minute tick. When the
+    // archive replaces the inline copy, `+createdAt` keeps the planner off that range and on the partial
+    // mediaPath index, which holds only rows with a file. Not so in the default inline mode: createdAt is stored
+    // after `metadata`, so testing it on each archived row would read through the inline media kept there.
     const isSqlite = ['sqlite', 'better-sqlite3'].includes(this.repository.manager.connection.options.type);
     let after = this.purgeCursor;
     this.purgeCursor = undefined;
@@ -287,7 +292,7 @@ export class ChatMediaArchiveService implements OnModuleInit, OnModuleDestroy {
         .createQueryBuilder('m')
         .select(['m.id', 'm.mediaPath'])
         .where('m.mediaPath IS NOT NULL')
-        .andWhere('m.createdAt < :cutoff', { cutoff });
+        .andWhere(isSqlite && this.replacesInline ? '+m.createdAt < :cutoff' : 'm.createdAt < :cutoff', { cutoff });
       if (after) qb.andWhere('m.id > :after', { after });
       const expired = await qb
         .orderBy(isSqlite ? '+m.id' : 'm.id', 'ASC')

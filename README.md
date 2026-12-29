@@ -37,6 +37,10 @@ The `ng-whatsapp-data` volume holds the WhatsApp link and the database. Keep it:
   then on). Over the cap the gateway answers HTTP 429 `SEND_PACING_LIMITED` with `retryAfterSeconds`, so NG Home should
   queue and retry rather than treat it as a failure. Raise the numbers only as the number ages. Residents who message the
   number first are never counted.
+- **Photos and files are kept for 7 days.** New ones, received or sent, are stored as files on the data volume instead of
+  inside the database, and deleted after 7 days. The message and its text stay. Change the number of days with the
+  Coolify variable `NG_WA_MEDIA_DAYS` (`0` keeps files forever). Fetch a file from
+  `GET /api/sessions/{sessionId}/messages/{chatId}/{messageId}/media`; message lists no longer carry it inline.
 - **API key pepper (optional).** `NG_WA_KEY_PEPPER` hashes stored API keys with a server-side secret. Set it before the
   very first boot or not at all: adding it to a running install locks out every key, the admin key included.
 - Updating: change the code here, push to `main`, and redeploy in Coolify.

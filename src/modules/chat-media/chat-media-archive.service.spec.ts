@@ -715,24 +715,32 @@ describe('ChatMediaArchiveService', () => {
       del.mockRestore();
     }, 30_000);
 
-    it('does not plan the batch select as a walk of the whole table on SQLite', async () => {
-      // Ordering by the bare primary key lets SQLite satisfy ORDER BY from its autoindex and then
-      // visit every row in the table, which blocks the event loop on every tick once the backlog is
-      // drained. The plan must start from the createdAt range instead.
-      await seedExpired(1);
-      const runner = Object.getPrototypeOf(ds.createQueryRunner()) as {
-        query: (sql: string, params?: unknown[]) => Promise<unknown>;
-      };
-      const query = jest.spyOn(runner, 'query');
+    it.each(['inline', 'archive'])(
+      'never plans the batch select as a walk of the table on SQLite (%s mode)',
+      async mode => {
+        // Ordering by the bare primary key lets SQLite satisfy ORDER BY from its autoindex and then
+        // visit every row in the table, which blocks the event loop on every tick once the backlog is
+        // drained. The plan must start from the createdAt range instead, or, once files replace the inline
+        // copies, from the partial index that holds only the rows with a file.
+        await seedExpired(1);
+        const runner = Object.getPrototypeOf(ds.createQueryRunner()) as {
+          query: (sql: string, params?: unknown[]) => Promise<unknown>;
+        };
+        const query = jest.spyOn(runner, 'query');
 
-      await enabled({ 'chatMedia.ttlDays': 7 }).purgeExpired(Date.now());
+        expect(await enabled({ 'chatMedia.ttlDays': 7, 'chatMedia.inlineMode': mode }).purgeExpired(Date.now())).toBe(
+          1,
+        );
 
-      const select = query.mock.calls.find(([sql]) => /^SELECT/i.test(sql) && /LIMIT/i.test(sql));
-      query.mockRestore();
-      expect(select).toBeDefined();
-      const plan = await ds.query<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${select![0]}`, select![1]);
-      expect(plan.map(p => p.detail).join('\n')).not.toMatch(/SCAN .*sqlite_autoindex_messages/);
-    });
+        const select = query.mock.calls.find(([sql]) => /^SELECT/i.test(sql) && /LIMIT/i.test(sql));
+        query.mockRestore();
+        expect(select).toBeDefined();
+        const plan = await ds.query<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${select![0]}`, select![1]);
+        const details = plan.map(p => p.detail).join('\n');
+        expect(details).not.toMatch(/SCAN .*sqlite_autoindex_messages/);
+        expect(details).toContain(mode === 'archive' ? 'IDX_messages_mediaPath' : 'IDX_messages_createdAt');
+      },
+    );
 
     it('stops instead of spinning when every delete in a batch fails', async () => {
       await seedExpired(3);

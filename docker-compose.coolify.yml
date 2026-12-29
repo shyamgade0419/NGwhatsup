@@ -52,6 +52,15 @@ services:
       - SESSION_DATA_PATH=/app/data/sessions
       - STORAGE_TYPE=local
       - STORAGE_LOCAL_PATH=/app/data/media
+      # Keep photos and files out of the database: each new one, received or sent, is stored once as a file on the
+      # data volume and deleted after 7 days. The message and its text stay. Messages stored before this was
+      # turned on keep their copy inside the database. The size cap matches the 50 MiB download limit, because
+      # anything above the cap would stay in the database for good.
+      - CHAT_MEDIA_ARCHIVE_ENABLED=true
+      - CHAT_MEDIA_ARCHIVE_OUTBOUND=true
+      - CHAT_MEDIA_ARCHIVE_MAX_BYTES=52428800
+      - CHAT_MEDIA_ARCHIVE_TTL_DAYS=${NG_WA_MEDIA_DAYS:-7}
+      - MESSAGE_INLINE_MEDIA=archive
       - PLUGINS_DIR=/app/data/plugins
       - PUPPETEER_HEADLESS=true
       - PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu
