@@ -302,10 +302,11 @@ describe('StatsService time-series + hourly activity on SQLite (end-to-end regre
     expect(perSession[0].chatId).toBe('chat12@c.us');
   });
 
-  // SQLite keeps no statistics, so GROUP BY m.chatId made it read the whole table in chatId index order for a
-  // window of a few rows (3.2 s over 59k messages, on the event loop). The window must be read through the
-  // createdAt index and the table never scanned.
-  it('the overall top chats read the createdAt window through its index, never the whole table', async () => {
+  // SQLite keeps no statistics, so GROUP BY m.chatId, or by sessionId and direction, made it read the whole table
+  // in that index's order for a window of a few rows, on the event loop. With inline media in the rows the
+  // per-session count froze a 7.3 GB install for minutes. Every query must read its window through the
+  // createdAt index and never scan the table.
+  it('every overall message aggregate reads the createdAt window through its index, never the whole table', async () => {
     await addSession();
     for (let i = 0; i < 40; i++) await seedMessage({ chatId: `chat${i % 8}@c.us` });
     const seen: Array<[string, unknown[]]> = [];
@@ -314,15 +315,28 @@ describe('StatsService time-series + hourly activity on SQLite (end-to-end regre
       seen.push([sql, params ?? []]);
       return query(sql, params);
     }) as never);
+    const repo = ds.getRepository(Message);
+    const createQueryBuilder = repo.createQueryBuilder.bind(repo);
+    jest.spyOn(repo, 'createQueryBuilder').mockImplementation((alias?: string) => {
+      const qb = createQueryBuilder(alias);
+      const getRawMany = qb.getRawMany.bind(qb);
+      jest.spyOn(qb, 'getRawMany').mockImplementation((() => {
+        seen.push(qb.getQueryAndParameters() as [string, unknown[]]);
+        return getRawMany();
+      }) as never);
+      return qb;
+    });
 
-    await service.getMessageStats('24h');
+    const stats = await service.getMessageStats('24h');
 
-    expect(seen).toHaveLength(1);
-    const [sql, params] = seen[0];
-    const plan = await ds.query<Array<{ detail: string }>>(`EXPLAIN QUERY PLAN ${sql}`, params);
-    const details = plan.map(row => row.detail);
-    expect(details.some(d => /USING (COVERING )?INDEX IDX_messages_createdAt/.test(d))).toBe(true);
-    expect(details.filter(d => /^SCAN (messages|m)\b/.test(d))).toEqual([]);
+    expect(stats.bySession).toEqual([expect.objectContaining({ sessionId: 's1', sent: 40, received: 0 })]);
+    expect(seen).toHaveLength(4); // time series, by type, by session, top chats
+    for (const [sql, params] of seen) {
+      const plan = await ds.query<Array<{ detail: string }>>(`EXPLAIN QUERY PLAN ${sql}`, params);
+      const details = plan.map(row => row.detail);
+      expect(details.some(d => /USING (COVERING )?INDEX IDX_messages_createdAt/.test(d))).toBe(true);
+      expect(details.filter(d => /^SCAN (messages|m)\b/.test(d))).toEqual([]);
+    }
   });
 
   // Today starts at local midnight, so it must differ from the all-time count. A row two days old is before

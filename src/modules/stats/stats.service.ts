@@ -243,15 +243,7 @@ export class StatsService {
     }
 
     // By session
-    const bySessionRaw = await this.messageRepo
-      .createQueryBuilder('m')
-      .select('m.sessionId', 'sessionId')
-      .addSelect('m.direction', 'direction')
-      .addSelect('COUNT(*)', 'count')
-      .where('m.createdAt >= :since', { since })
-      .groupBy('m.sessionId')
-      .addGroupBy('m.direction')
-      .getRawMany<{ sessionId: string; direction: string; count: string }>();
+    const bySessionRaw = await this.getSessionCounts(since);
 
     const sessionMap = new Map<string, { sent: number; received: number }>();
     for (const row of bySessionRaw) {
@@ -284,6 +276,36 @@ export class StatsService {
         messageCount: parseInt(c.messageCount),
       })),
     };
+  }
+
+  /** Messages since `since`, counted per session and direction. */
+  private async getSessionCounts(since: Date): Promise<Array<{ sessionId: string; direction: string; count: string }>> {
+    if (this.dataDbType === 'postgres') {
+      return this.messageRepo
+        .createQueryBuilder('m')
+        .select('m.sessionId', 'sessionId')
+        .addSelect('m.direction', 'direction')
+        .addSelect('COUNT(*)', 'count')
+        .where('m.createdAt >= :since', { since })
+        .groupBy('m.sessionId')
+        .addGroupBy('m.direction')
+        .getRawMany<{ sessionId: string; direction: string; count: string }>();
+    }
+    // Same planner trap as getTopChats, and costlier: for GROUP BY sessionId, direction SQLite walks the whole
+    // (sessionId, direction, ...) index and seeks every row for createdAt, which is stored after `metadata`,
+    // so it reads through all the inline media. On a 7.3 GB database that held the event loop for minutes and
+    // failed the readiness probe. Materializing the window makes the createdAt index drive the read.
+    const [window, params] = this.messageRepo
+      .createQueryBuilder('m')
+      .select('m.sessionId', 'sessionId')
+      .addSelect('m.direction', 'direction')
+      .where('m.createdAt >= :since', { since })
+      .getQueryAndParameters();
+    return this.messageRepo.manager.query(
+      `WITH w AS MATERIALIZED (${window}) SELECT w.sessionId AS "sessionId", w.direction AS "direction", ` +
+        `COUNT(*) AS "count" FROM w GROUP BY w.sessionId, w.direction`,
+      params,
+    );
   }
 
   /** The ten chats with the most messages since `since`, each 1:1 chat with its name. */

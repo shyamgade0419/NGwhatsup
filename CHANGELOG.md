@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Count messages per session for the dashboard charts through the `createdAt` index on SQLite, instead of reading every stored message and its inline media, which froze the gateway for minutes on a large database.
 - Read a whatsapp-web.js group whose refresh fails one of WhatsApp Web's own invariants from the metadata the page already holds, so `GET /api/sessions/{sessionId}/groups/{groupId}` and `/labels/{labelId}/chats` no longer answer 404 for it, and the chat lookups behind its group setting, chat action, chat label and message routes use that metadata too (#1962).
 - Reload the active API key index after seeding the first admin key, so a failed first read no longer leaves body admission without it until the next refresh. Thanks @Purushotham-Prajapati-24.
 - Stop sending `message.edited` on the webhook and socket for an edit that reaches a message already deleted for everyone, which handed consumers new text for a message `message.revoked` had already withdrawn. Thanks @rupeshreddynagolu.
