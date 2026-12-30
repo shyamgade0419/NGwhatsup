@@ -19,6 +19,13 @@ phone by scanning a QR code.
 
 The `ng-whatsapp-data` volume holds the WhatsApp link and the database. Keep it: deleting it means scanning the QR code again.
 
+## Disclaimer
+
+NG WhatsApp Gateway is an independent project based on the open-source OpenWA gateway. It is not affiliated, associated,
+authorized, endorsed by, or in any way officially connected with Meta Platforms, Inc., WhatsApp LLC, or any of their
+subsidiaries or affiliates. "WhatsApp" and related names, marks and images are registered trademarks of their respective
+owners. Use it at your own risk; you are responsible for complying with WhatsApp's terms and the law where you operate.
+
 ## Notes
 
 - This gateway is for one-to-one **invoices, reminders and OTPs only**, never marketing. `DISABLE_BROADCAST_SENDING=true`

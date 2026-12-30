@@ -122,15 +122,10 @@ describe('governance docs match the repository', () => {
   });
 
   // The override keeps the service's `build:` section, so `--build` would tag a source build with the
-  // published image name. The README, the release guide and the migration guide give one upgrade command.
-  it('gives the published-image override one upgrade command in the README, docs/14 and docs/15', () => {
+  // published image name. The release guide and the migration guide give one upgrade command. The README covers
+  // only the Coolify deployment, which builds from source, so it has no published-image section.
+  it('gives the published-image override one upgrade command in docs/14 and docs/15', () => {
     const command = 'docker compose pull openwa-api && docker compose up -d --no-build';
-    const readme = between(read('README.md'), 'To run a published image', '\n## ');
-    expect(readme).toContain(command);
-    expect(readme).not.toMatch(/still builds from source/);
-    // Compose pulls a missing image first; only a failed pull falls back to a source build.
-    expect(readme).not.toMatch(/missing image would be built/);
-    expect(readme).toMatch(/if the pull fails/);
     expect(between(read('docs/15-project-roadmap.md'), 'Upgrading a Compose deployment', '\n## ')).toContain(command);
     const migration = read('docs/14-migration-guide.md');
     expect(between(migration, '# 3. Move to the new version', '# 4.')).toContain(command);
@@ -258,14 +253,11 @@ describe('governance docs match the repository', () => {
   // Status media lives only in the storage backend, and backup.sh never copies an S3 bucket.
   it('describes the storage backend as the live media store, not a backup target', () => {
     expect(read('scripts/backup.sh')).toMatch(/the bucket's contents are not archived/);
+    // The README covers only the Coolify deployment, which keeps media on its own volume, not in S3.
     for (const file of ['README.md', 'docs/03-system-architecture.md']) {
       expect(read(file)).not.toMatch(/backup\s*\/\s*migration|media backup/i);
-      expect(read(file)).toMatch(/live media store/i);
     }
-    // The table cell also says "live media store", so pin the README sentence carrying the warning.
-    expect(read('README.md')).toMatch(
-      /backup\.sh` archives only the local media directory, so an S3 bucket needs a backup/,
-    );
+    expect(read('docs/03-system-architecture.md')).toMatch(/live media store/i);
   });
 
   // The export writes one archive entry per file, so Step 1's count meets the entry cap at import.
