@@ -125,8 +125,8 @@ jobs:
           echo "::error file=Dockerfile::node:22-slim pin $pinned is $age_days days old and the tag now serves $live; refresh both FROM lines"
           exit 1
 
-  # Mirrors the release.yml `image-scan` job, minus the staging ref: this scans the image the
-  # release pipeline actually promoted, on both architectures.
+  # Mirrors the release.yml `image-scan` job, minus the staging ref: this scans the image the CI
+  # `docker` job published for the head of `main`, on both architectures.
   image-scan:
     name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
@@ -154,10 +154,11 @@ jobs:
         id: image
         env:
           REPO: ${{ github.repository }}
-        # `latest` moves only through the release workflow's promote step (never the CI build), so
-        # this always scans an image boot-smoke proved on both architectures. Bash ${VAR,,}
-        # lowercases — GHCR paths are lowercase and github.repository may not be.
-        run: echo "ref=ghcr.io/${REPO,,}:latest" >> "$GITHUB_OUTPUT"
+        # This repo deploys `main` from source through Coolify and cuts no tagged releases, so
+        # `latest` (moved only by release.yml) is never published here. `main` is the image CI
+        # publishes from the same source once every gate passes. Bash ${VAR,,} lowercases — GHCR
+        # paths are lowercase and github.repository may not be.
+        run: echo "ref=ghcr.io/${REPO,,}:main" >> "$GITHUB_OUTPUT"
 
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
